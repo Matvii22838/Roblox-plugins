@@ -1,0 +1,62 @@
+-- By MatviiRoblox89
+local ScreenGui = Instance.new("ScreenGui")
+local MainFrame = Instance.new("Frame")
+local FPSLabel = Instance.new("TextLabel")
+local PingLabel = Instance.new("TextLabel")
+
+ScreenGui.Name = "SimpleStatsGui"
+ScreenGui.Parent = game:GetService("CoreGui") -- Відображається поверх гри
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+MainFrame.Name = "MainFrame"
+MainFrame.Parent = ScreenGui
+MainFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+MainFrame.BackgroundTransparency = 0.5 -- Напівпрозорий чорний фон
+MainFrame.BorderSizePixel = 0
+MainFrame.Position = UDim2.new(0, 10, 0, 10) -- Відступ 10 пікселів зверху і зліва
+MainFrame.Size = UDim2.new(0, 100, 0, 50) -- Розмір віконця
+
+FPSLabel.Name = "FPSLabel"
+FPSLabel.Parent = MainFrame
+FPSLabel.BackgroundTransparency = 1
+FPSLabel.Position = UDim2.new(0, 5, 0, 0)
+FPSLabel.Size = UDim2.new(1, -10, 0, 25)
+FPSLabel.Font = Enum.Font.SourceSansBold
+FPSLabel.TextSize = 16
+FPSLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+FPSLabel.TextXAlignment = Enum.TextXAlignment.Left
+FPSLabel.Text = "FPS: --"
+
+PingLabel.Name = "PingLabel"
+PingLabel.Parent = MainFrame
+PingLabel.BackgroundTransparency = 1
+PingLabel.Position = UDim2.new(0, 5, 0, 25)
+PingLabel.Size = UDim2.new(1, -10, 0, 25)
+PingLabel.Font = Enum.Font.SourceSansBold
+PingLabel.TextSize = 16
+PingLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+PingLabel.TextXAlignment = Enum.TextXAlignment.Left
+PingLabel.Text = "Ping: --"
+
+local RunService = game:GetService("RunService")
+local lastUpdate = tick()
+local fpsCount = 0
+
+RunService.RenderStepped:Connect(function()
+	fpsCount = fpsCount + 1
+	local now = tick()
+	if now - lastUpdate >= 1 then
+		FPSLabel.Text = "FPS: " .. fpsCount
+		fpsCount = 0
+		lastUpdate = now
+	end
+end)
+
+spawn(function()
+	local Stats = game:GetService("Stats")
+	while true do
+		local ping = tonumber(Stats.PerformanceStats.Ping:GetValue())
+		PingLabel.Text = "Ping: " .. math.floor(ping) .. " ms"
+		task.wait(1)
+	end
+end)
