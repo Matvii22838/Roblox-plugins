@@ -1,0 +1,501 @@
+local Players = game:GetService("Players")
+local CoreGui = game:GetService("CoreGui")
+local UserInputService = game:GetService("UserInputService")
+local ContextActionService = game:GetService("ContextActionService")
+
+if CoreGui:FindFirstChild("PluginEditorGui") then
+	CoreGui.PluginEditorGui:Destroy()
+end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "PluginEditorGui"
+ScreenGui.Parent = CoreGui
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+local currentTool = "Move"
+local selectedObject = nil
+local createdButtons = {}
+local buttonScripts = {}
+local isEditorActive = true
+
+local RAINBOW_COLORS = {
+	Color3.fromRGB(255, 0, 0),
+	Color3.fromRGB(0, 255, 0),
+	Color3.fromRGB(0, 0, 255),
+	Color3.fromRGB(255, 255, 0),
+	Color3.fromRGB(170, 0, 255),
+	Color3.fromRGB(255, 255, 255),
+	Color3.fromRGB(0, 0, 0)
+}
+
+local function setLockState(state)
+	isEditorActive = state
+	local player = Players.LocalPlayer
+	if player and player.Character then
+		local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.WalkSpeed = state and 0 or 16
+			humanoid.JumpPower = state and 0 or 50
+		end
+	end
+	
+	for _, obj in pairs(createdButtons) do
+		if obj and obj.Parent then
+			obj.Draggable = (state and currentTool == "Move")
+		end
+	end
+	
+	if state then
+		ContextActionService:BindAction("EditorFreeze", function() return Enum.ContextActionResult.Sink end, false, unpack(Enum.UserInputType:GetEnumItems()))
+	else
+		ContextActionService:UnbindAction("EditorFreeze")
+		selectedObject = nil
+	end
+end
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 260, 0, 530)
+MainFrame.Position = UDim2.new(0, 15, 0, 15)
+MainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Parent = ScreenGui
+
+local Header = Instance.new("Frame")
+Header.Size = UDim2.new(1, 0, 0, 35)
+Header.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+Header.BorderSizePixel = 0
+Header.Parent = MainFrame
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(0.6, 0, 1, 0)
+Title.Position = UDim2.new(0, 10, 0, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "Plugin Editor v.1"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.Font = Enum.Font.SourceSansBold
+Title.TextSize = 16
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = Header
+
+local Content = Instance.new("Frame")
+Content.Size = UDim2.new(1, 0, 1, -35)
+Content.Position = UDim2.new(0, 0, 0, 35)
+Content.BackgroundTransparency = 1
+Content.Parent = MainFrame
+
+local ScriptFrame = Instance.new("Frame")
+
+local MinimizeBtn = Instance.new("TextButton")
+MinimizeBtn.Size = UDim2.new(0, 35, 0, 35)
+MinimizeBtn.Position = UDim2.new(1, -70, 0, 0)
+MinimizeBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+MinimizeBtn.Text = "_"
+MinimizeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+MinimizeBtn.Font = Enum.Font.SourceSansBold
+MinimizeBtn.Parent = Header
+
+MinimizeBtn.MouseButton1Click:Connect(function()
+	Content.Visible = not Content.Visible
+	if Content.Visible then
+		MainFrame.Size = UDim2.new(0, 260, 0, 530)
+		setLockState(true)
+	else
+		MainFrame.Size = UDim2.new(0, 260, 0, 35)
+		ScriptFrame.Visible = false
+		setLockState(false)
+	end
+end)
+
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 35, 0, 35)
+CloseBtn.Position = UDim2.new(1, -35, 0, 0)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(180, 40, 40)
+CloseBtn.Text = "X"
+CloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+CloseBtn.Font = Enum.Font.SourceSansBold
+CloseBtn.Parent = Header
+CloseBtn.MouseButton1Click:Connect(function()
+	setLockState(false)
+	ScreenGui:Destroy()
+end)
+
+local toolButtons = {}
+local function createToolBtn(name, x, toolType)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(0, 75, 0, 30)
+	btn.Position = UDim2.new(0, x, 0, 10)
+	btn.BackgroundColor3 = (currentTool == toolType) and Color3.fromRGB(0, 120, 255) or Color3.fromRGB(55, 55, 55)
+	btn.Text = name
+	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btn.Font = Enum.Font.SourceSansBold
+	btn.Parent = Content
+	toolButtons[toolType] = btn
+
+	btn.MouseButton1Click:Connect(function()
+		if not isEditorActive then return end
+		currentTool = toolType
+		for t, b in pairs(toolButtons) do
+			b.BackgroundColor3 = (t == currentTool) and Color3.fromRGB(0, 120, 255) or Color3.fromRGB(55, 55, 55)
+		end
+		for _, obj in pairs(createdButtons) do
+			if obj and obj.Parent then obj.Draggable = (currentTool == "Move") end
+		end
+	end)
+end
+
+createToolBtn("Move", 10, "Move")
+createToolBtn("Scale", 92, "Scale")
+createToolBtn("Rotate", 175, "Rotate")
+
+local function setupButtonEvents(obj)
+	obj.InputBegan:Connect(function(input)
+		if not isEditorActive then
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				local code = buttonScripts[obj]
+				if code and code ~= "" then
+					local func, err = loadstring(code)
+					if func then task.spawn(func) else warn("Script Error: " .. tostring(err)) end
+				end
+			end
+			return
+		end
+		
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			selectedObject = obj
+		end
+	end)
+
+	local isHolding = false
+	local startSize, startRot, startInputPos
+
+	obj.InputBegan:Connect(function(input)
+		if not isEditorActive then return end
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			if currentTool == "Scale" or currentTool == "Rotate" then
+				isHolding = true
+				startInputPos = input.Position
+				startSize = obj.Size
+				startRot = obj.Rotation
+			end
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if not isEditorActive then isHolding = false return end
+		if isHolding and selectedObject == obj and obj.Parent then
+			if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+				local delta = input.Position - startInputPos
+				if currentTool == "Scale" then
+					obj.Size = UDim2.new(0, math.max(30, startSize.X.Offset + delta.X), 0, math.max(20, startSize.Y.Offset + delta.Y))
+				elseif currentTool == "Rotate" then
+					obj.Rotation = startRot + (delta.X * 0.5)
+				end
+			end
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then isHolding = false end
+	end)
+end
+
+local CreateBtn = Instance.new("TextButton")
+CreateBtn.Size = UDim2.new(0, 115, 0, 30)
+CreateBtn.Position = UDim2.new(0, 10, 0, 50)
+CreateBtn.BackgroundColor3 = Color3.fromRGB(0, 140, 75)
+CreateBtn.Text = "+ New Button"
+CreateBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+CreateBtn.Font = Enum.Font.SourceSansBold
+CreateBtn.Parent = Content
+
+CreateBtn.MouseButton1Click:Connect(function()
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(0, 130, 0, 45)
+	b.Position = UDim2.new(0.5, 0, 0.4, 0)
+	b.AnchorPoint = Vector2.new(0.5, 0.5)
+	b.BackgroundColor3 = Color3.fromRGB(75, 75, 75)
+	b.Text = "Custom Button"
+	b.TextColor3 = Color3.fromRGB(255, 255, 255)
+	b.BorderSizePixel = 0
+	b.Active = true
+	b.Draggable = (isEditorActive and currentTool == "Move")
+	b.Parent = ScreenGui
+
+	table.insert(createdButtons, b)
+	buttonScripts[b] = ""
+	selectedObject = b
+	setupButtonEvents(b)
+end)
+
+local DeleteBtn = Instance.new("TextButton")
+DeleteBtn.Size = UDim2.new(0, 115, 0, 30)
+DeleteBtn.Position = UDim2.new(0, 135, 0, 50)
+DeleteBtn.BackgroundColor3 = Color3.fromRGB(160, 40, 40)
+DeleteBtn.Text = "- Delete"
+DeleteBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+DeleteBtn.Font = Enum.Font.SourceSansBold
+DeleteBtn.Parent = Content
+
+DeleteBtn.MouseButton1Click:Connect(function()
+	if selectedObject and isEditorActive then
+		for i, v in ipairs(createdButtons) do
+			if v == selectedObject then
+				table.remove(createdButtons, i)
+				buttonScripts[v] = nil
+				break
+			end
+		end
+		selectedObject:Destroy()
+		selectedObject = nil
+		ScriptFrame.Visible = false
+	end
+end)
+
+local function applyColorToSelected(mode, color)
+	if not selectedObject or not isEditorActive then return end
+	if mode == "BG" then selectedObject.BackgroundColor3 = color
+	elseif mode == "TXT" then selectedObject.TextColor3 = color
+	elseif mode == "BORDER" then selectedObject.BorderColor3 = color end
+end
+
+local function buildColorPalette(labelTitle, yPos, mode)
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(0, 150, 0, 18)
+	lbl.Position = UDim2.new(0, 10, 0, yPos)
+	lbl.Text = labelTitle
+	lbl.TextColor3 = Color3.fromRGB(200, 200, 200)
+	lbl.BackgroundTransparency = 1
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.Parent = Content
+
+	for i, color in ipairs(RAINBOW_COLORS) do
+		local btn = Instance.new("TextButton")
+		btn.Size = UDim2.new(0, 22, 0, 22)
+		btn.Position = UDim2.new(0, 10 + (i-1)*30, 0, yPos + 18)
+		btn.BackgroundColor3 = color
+		btn.Text = (mode == "TXT") and "T" or ""
+		btn.TextColor3 = (color == Color3.fromRGB(0,0,0)) and Color3.fromRGB(255,255,255) or Color3.fromRGB(0,0,0)
+		btn.Font = Enum.Font.SourceSansBold
+		btn.BorderSizePixel = (color == Color3.fromRGB(0,0,0)) and 1 or 0
+		btn.BorderColor3 = Color3.fromRGB(100,100,100)
+		btn.Parent = Content
+		btn.MouseButton1Click:Connect(function() applyColorToSelected(mode, color) end)
+	end
+end
+
+buildColorPalette("Background Color:", 90, "BG")
+buildColorPalette("Text Color:", 135, "TXT")
+buildColorPalette("Border Color:", 180, "BORDER")
+
+local thickLabel = Instance.new("TextLabel")
+thickLabel.Size = UDim2.new(0, 100, 0, 18)
+thickLabel.Position = UDim2.new(0, 10, 0, 230)
+thickLabel.Text = "Border Size:"
+thickLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+thickLabel.BackgroundTransparency = 1
+thickLabel.TextXAlignment = Enum.TextXAlignment.Left
+thickLabel.Parent = Content
+
+local bSizes = {0, 1, 3, 5, 8}
+for i, size in ipairs(bSizes) do
+	local bsb = Instance.new("TextButton")
+	bsb.Size = UDim2.new(0, 36, 0, 22)
+	bsb.Position = UDim2.new(0, 10 + (i-1)*42, 0, 250)
+	bsb.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+	bsb.Text = size .. "px"
+	bsb.TextColor3 = Color3.fromRGB(255, 255, 255)
+	bsb.Parent = Content
+	bsb.MouseButton1Click:Connect(function() if selectedObject and isEditorActive then selectedObject.BorderSizePixel = size end end)
+end
+
+local transLabel = Instance.new("TextLabel")
+transLabel.Size = UDim2.new(0, 150, 0, 18)
+transLabel.Position = UDim2.new(0, 10, 0, 280)
+transLabel.Text = "Button Opacity:"
+transLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+transLabel.BackgroundTransparency = 1
+transLabel.TextXAlignment = Enum.TextXAlignment.Left
+transLabel.Parent = Content
+
+local transValues = {0, 0.2, 0.4, 0.6, 0.8}
+local transTexts = {"0%", "20%", "40%", "60%", "80%"}
+for i, val in ipairs(transValues) do
+	local tb = Instance.new("TextButton")
+	tb.Size = UDim2.new(0, 42, 0, 22)
+	tb.Position = UDim2.new(0, 10 + (i-1)*48, 0, 300)
+	tb.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+	tb.Text = transTexts[i]
+	tb.TextColor3 = Color3.fromRGB(255, 255, 255)
+	tb.Font = Enum.Font.SourceSans
+	tb.TextSize = 12
+	tb.Parent = Content
+	tb.MouseButton1Click:Connect(function() if selectedObject and isEditorActive then selectedObject.BackgroundTransparency = val end end)
+end
+
+local imgLabel = Instance.new("TextLabel")
+imgLabel.Size = UDim2.new(0, 80, 0, 20)
+imgLabel.Position = UDim2.new(0, 10, 0, 335)
+imgLabel.Text = "Image ID:"
+imgLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+imgLabel.BackgroundTransparency = 1
+imgLabel.TextXAlignment = Enum.TextXAlignment.Left
+imgLabel.Parent = Content
+
+local ImageInp = Instance.new("TextBox")
+ImageInp.Size = UDim2.new(0, 140, 0, 25)
+ImageInp.Position = UDim2.new(0, 110, 0, 335)
+ImageInp.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+ImageInp.PlaceholderText = "Paste ID..."
+ImageInp.Text = ""
+ImageInp.TextColor3 = Color3.fromRGB(255, 255, 255)
+ImageInp.Parent = Content
+
+ImageInp:GetPropertyChangedSignal("Text"):Connect(function()
+	if selectedObject and isEditorActive and ImageInp.Text ~= "" then
+		local numericId = string.match(ImageInp.Text, "%d+")
+		if numericId then
+			local img = selectedObject:FindFirstChild("BgImage") or Instance.new("ImageLabel")
+			img.Name = "BgImage"
+			img.Size = UDim2.new(1, 0, 1, 0)
+			img.BackgroundTransparency = 1
+			img.Image = "rbxassetid://" .. numericId
+			img.ZIndex = selectedObject.ZIndex + 1
+			img.Parent = selectedObject
+		end
+	elseif selectedObject and ImageInp.Text == "" then
+		local img = selectedObject:FindFirstChild("BgImage")
+		if img then img:Destroy() end
+	end
+end)
+
+local txtLabel = Instance.new("TextLabel")
+txtLabel.Size = UDim2.new(0, 80, 0, 20)
+txtLabel.Position = UDim2.new(0, 10, 0, 370)
+txtLabel.Text = "Edit Text:"
+txtLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+txtLabel.BackgroundTransparency = 1
+txtLabel.TextXAlignment = Enum.TextXAlignment.Left
+txtLabel.Parent = Content
+
+local TextInp = Instance.new("TextBox")
+TextInp.Size = UDim2.new(0, 140, 0, 25)
+TextInp.Position = UDim2.new(0, 110, 0, 370)
+TextInp.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+TextInp.Text = ""
+TextInp.TextColor3 = Color3.fromRGB(255, 255, 255)
+TextInp.Parent = Content
+TextInp:GetPropertyChangedSignal("Text"):Connect(function() if selectedObject and isEditorActive then selectedObject.Text = TextInp.Text end end)
+
+local fontSizes = {14, 18, 24, 32}
+for i, fs in ipairs(fontSizes) do
+	local fsBtn = Instance.new("TextButton")
+	fsBtn.Size = UDim2.new(0, 50, 0, 25)
+	fsBtn.Position = UDim2.new(0, 10 + (i-1)*60, 0, 405)
+	fsBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+	fsBtn.Text = "Size " .. fs
+	fsBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	fsBtn.Parent = Content
+	fsBtn.MouseButton1Click:Connect(function() if selectedObject and isEditorActive then selectedObject.TextSize = fs end end)
+end
+
+local InsertScriptBtn = Instance.new("TextButton")
+InsertScriptBtn.Size = UDim2.new(0, 240, 0, 35)
+InsertScriptBtn.Position = UDim2.new(0, 10, 0, 445)
+InsertScriptBtn.BackgroundColor3 = Color3.fromRGB(0, 120, 215)
+InsertScriptBtn.Text = "Insert Script"
+InsertScriptBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+InsertScriptBtn.Font = Enum.Font.SourceSansBold
+InsertScriptBtn.TextSize = 14
+InsertScriptBtn.Parent = Content
+
+ScriptFrame.Size = UDim2.new(0, 320, 0, 280)
+ScriptFrame.Position = UDim2.new(0, 285, 0, 15)
+ScriptFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+ScriptFrame.BorderSizePixel = 0
+ScriptFrame.Active = true
+ScriptFrame.Draggable = true
+ScriptFrame.Visible = false
+ScriptFrame.Parent = ScreenGui
+
+local SHeader = Instance.new("Frame")
+SHeader.Size = UDim2.new(1, 0, 0, 30)
+SHeader.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+SHeader.BorderSizePixel = 0
+SHeader.Parent = ScriptFrame
+
+local STitle = Instance.new("TextLabel")
+STitle.Size = UDim2.new(0.6, 0, 1, 0)
+STitle.Position = UDim2.new(0, 10, 0, 0)
+STitle.BackgroundTransparency = 1
+STitle.Text = "Script Editor"
+STitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+STitle.Font = Enum.Font.SourceSansBold
+STitle.TextSize = 14
+STitle.TextXAlignment = Enum.TextXAlignment.Left
+STitle.Parent = SHeader
+
+local SClose = Instance.new("TextButton")
+SClose.Size = UDim2.new(0, 30, 0, 30)
+SClose.Position = UDim2.new(1, -30, 0, 0)
+SClose.BackgroundColor3 = Color3.fromRGB(150, 35, 35)
+SClose.Text = "X"
+SClose.TextColor3 = Color3.fromRGB(255, 255, 255)
+SClose.Parent = SHeader
+SClose.MouseButton1Click:Connect(function() ScriptFrame.Visible = false end)
+
+local CodeScroll = Instance.new("ScrollingFrame")
+CodeScroll.Size = UDim2.new(1, 0, 1, -30)
+CodeScroll.Position = UDim2.new(0, 0, 0, 30)
+CodeScroll.BackgroundTransparency = 1
+CodeScroll.CanvasSize = UDim2.new(0, 0, 2, 0)
+CodeScroll.ScrollBarThickness = 6
+CodeScroll.Parent = ScriptFrame
+
+local LineCounter = Instance.new("TextLabel")
+LineCounter.Size = UDim2.new(0, 30, 1, 0)
+LineCounter.Position = UDim2.new(0, 5, 0, 5)
+LineCounter.BackgroundTransparency = 1
+LineCounter.Text = "1"
+LineCounter.TextColor3 = Color3.fromRGB(100, 100, 100)
+LineCounter.Font = Enum.Font.Code
+LineCounter.TextSize = 14
+LineCounter.TextYAlignment = Enum.TextYAlignment.Top
+LineCounter.TextXAlignment = Enum.TextXAlignment.Right
+LineCounter.Parent = CodeScroll
+
+local CodeBox = Instance.new("TextBox")
+CodeBox.Size = UDim2.new(1, -45, 1, 0)
+CodeBox.Position = UDim2.new(0, 40, 0, 5)
+CodeBox.BackgroundTransparency = 1
+CodeBox.Text = ""
+CodeBox.TextColor3 = Color3.fromRGB(240, 240, 240)
+CodeBox.Font = Enum.Font.Code
+CodeBox.TextSize = 14
+CodeBox.TextYAlignment = Enum.TextYAlignment.Top
+CodeBox.TextXAlignment = Enum.TextXAlignment.Left
+CodeBox.ClearTextOnFocus = false
+CodeBox.MultiLine = true
+CodeBox.Parent = CodeScroll
+
+CodeBox:GetPropertyChangedSignal("Text"):Connect(function()
+	if selectedObject then
+		buttonScripts[selectedObject] = CodeBox.Text
+		local _, lineCount = string.gsub(CodeBox.Text, "\n", "")
+		lineCount = lineCount + 1
+		local lineStr = "1"
+		for i = 2, lineCount do lineStr = lineStr .. "\n" .. i end
+		LineCounter.Text = lineStr
+		CodeScroll.CanvasSize = UDim2.new(0, 0, 0, math.max(250, lineCount * 18))
+	end
+end)
+
+InsertScriptBtn.MouseButton1Click:Connect(function()
+	if selectedObject and isEditorActive then
+		CodeBox.Text = buttonScripts[selectedObject] or ""
+		ScriptFrame.Visible = not ScriptFrame.Visible
+	end
+end)
+
+setLockState(true)
