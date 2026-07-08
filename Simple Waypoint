@@ -1,0 +1,307 @@
+local CoreGui = game:GetService("CoreGui")
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+
+local Player = Players.LocalPlayer
+
+if CoreGui:FindFirstChild("WaypointsMenuUI") then
+	CoreGui.WaypointsMenuUI:Destroy()
+end
+
+local Themes = {
+	Dark = {
+		Background = Color3.fromRGB(30, 30, 35),
+		Secondary = Color3.fromRGB(45, 45, 50),
+		Text = Color3.fromRGB(255, 255, 255),
+		Accent = Color3.fromRGB(80, 150, 255)
+	},
+	Light = {
+		Background = Color3.fromRGB(240, 240, 245),
+		Secondary = Color3.fromRGB(220, 220, 225),
+		Text = Color3.fromRGB(20, 20, 25),
+		Accent = Color3.fromRGB(50, 120, 220)
+	}
+}
+local CurrentTheme = "Dark"
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "WaypointsMenuUI"
+ScreenGui.Parent = CoreGui
+ScreenGui.ResetOnSpawn = false
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 350, 0, 400)
+MainFrame.Position = UDim2.new(0.5, -175, 0.5, -200)
+MainFrame.BackgroundColor3 = Themes[CurrentTheme].Background
+MainFrame.BorderSizePixel = 0
+MainFrame.Parent = ScreenGui
+
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 8)
+
+local TopBar = Instance.new("Frame")
+TopBar.Name = "TopBar"
+TopBar.Size = UDim2.new(1, 0, 0, 40)
+TopBar.BackgroundColor3 = Themes[CurrentTheme].Secondary
+TopBar.BorderSizePixel = 0
+TopBar.Parent = MainFrame
+
+Instance.new("UICorner", TopBar).CornerRadius = UDim.new(0, 8)
+
+local TopBarFix = Instance.new("Frame")
+TopBarFix.Size = UDim2.new(1, 0, 0, 8)
+TopBarFix.Position = UDim2.new(0, 0, 1, -8)
+TopBarFix.BackgroundColor3 = Themes[CurrentTheme].Secondary
+TopBarFix.BorderSizePixel = 0
+TopBarFix.Parent = TopBar
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -90, 1, 0)
+Title.Position = UDim2.new(0, 15, 0, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "Waypoints"
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 16
+Title.TextColor3 = Themes[CurrentTheme].Text
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = TopBar
+
+local SettingsBtn = Instance.new("TextButton")
+SettingsBtn.Size = UDim2.new(0, 24, 0, 24)
+SettingsBtn.Position = UDim2.new(1, -70, 0, 8)
+SettingsBtn.BackgroundTransparency = 1
+SettingsBtn.Text = "⚙"
+SettingsBtn.Font = Enum.Font.GothamBold
+SettingsBtn.TextSize = 20
+SettingsBtn.TextColor3 = Themes[CurrentTheme].Text
+SettingsBtn.Parent = TopBar
+
+local AddBtn = Instance.new("TextButton")
+AddBtn.Size = UDim2.new(0, 24, 0, 24)
+AddBtn.Position = UDim2.new(1, -35, 0, 8)
+AddBtn.BackgroundTransparency = 1
+AddBtn.Text = "+"
+AddBtn.Font = Enum.Font.GothamBold
+AddBtn.TextSize = 24
+AddBtn.TextColor3 = Themes[CurrentTheme].Text
+AddBtn.Parent = TopBar
+
+local WaypointsList = Instance.new("ScrollingFrame")
+WaypointsList.Size = UDim2.new(1, -20, 1, -60)
+WaypointsList.Position = UDim2.new(0, 10, 0, 50)
+WaypointsList.BackgroundTransparency = 1
+WaypointsList.ScrollBarThickness = 4
+WaypointsList.BorderSizePixel = 0
+WaypointsList.Parent = MainFrame
+
+local UIListLayout = Instance.new("UIListLayout")
+UIListLayout.Padding = UDim.new(0, 8)
+UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+UIListLayout.Parent = WaypointsList
+
+local SettingsPanel = Instance.new("Frame")
+SettingsPanel.Size = UDim2.new(1, 0, 1, -40)
+SettingsPanel.Position = UDim2.new(0, 0, 0, 40)
+SettingsPanel.BackgroundColor3 = Themes[CurrentTheme].Background
+SettingsPanel.Visible = false
+SettingsPanel.BorderSizePixel = 0
+SettingsPanel.Parent = MainFrame
+
+local ThemeToggleBtn = Instance.new("TextButton")
+ThemeToggleBtn.Size = UDim2.new(1, -40, 0, 35)
+ThemeToggleBtn.Position = UDim2.new(0, 20, 0, 20)
+ThemeToggleBtn.BackgroundColor3 = Themes[CurrentTheme].Secondary
+ThemeToggleBtn.Text = "Change Theme"
+ThemeToggleBtn.Font = Enum.Font.GothamMedium
+ThemeToggleBtn.TextColor3 = Themes[CurrentTheme].Text
+ThemeToggleBtn.TextSize = 14
+ThemeToggleBtn.Parent = SettingsPanel
+Instance.new("UICorner", ThemeToggleBtn).CornerRadius = UDim.new(0, 6)
+
+local CloseScriptBtn = Instance.new("TextButton")
+CloseScriptBtn.Size = UDim2.new(1, -40, 0, 35)
+CloseScriptBtn.Position = UDim2.new(0, 20, 0, 65)
+CloseScriptBtn.BackgroundColor3 = Color3.fromRGB(220, 50, 50)
+CloseScriptBtn.Text = "Close"
+CloseScriptBtn.Font = Enum.Font.GothamMedium
+CloseScriptBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+CloseScriptBtn.TextSize = 14
+CloseScriptBtn.Parent = SettingsPanel
+Instance.new("UICorner", CloseScriptBtn).CornerRadius = UDim.new(0, 6)
+
+local ThemeElements = {
+	Backgrounds = {MainFrame, SettingsPanel},
+	Secondaries = {TopBar, TopBarFix, ThemeToggleBtn},
+	Texts = {Title, ThemeToggleBtn, SettingsBtn, AddBtn}
+}
+
+local function ApplyTheme(themeName)
+	CurrentTheme = themeName
+	local t = Themes[CurrentTheme]
+	
+	for _, obj in pairs(ThemeElements.Backgrounds) do obj.BackgroundColor3 = t.Background end
+	for _, obj in pairs(ThemeElements.Secondaries) do obj.BackgroundColor3 = t.Secondary end
+	for _, obj in pairs(ThemeElements.Texts) do obj.TextColor3 = t.Text end
+	
+	for _, child in pairs(WaypointsList:GetChildren()) do
+		if child:IsA("Frame") then
+			child.BackgroundColor3 = t.Secondary
+			if child:FindFirstChild("WaypointName") then
+				child.WaypointName.TextColor3 = t.Text
+			end
+			if child:FindFirstChild("EditBtn") then
+				child.EditBtn.TextColor3 = t.Text
+			end
+			if child:FindFirstChild("TeleportBtn") then
+				child.TeleportBtn.BackgroundColor3 = t.Accent
+			end
+		end
+	end
+end
+
+ThemeToggleBtn.MouseButton1Click:Connect(function()
+	if CurrentTheme == "Dark" then
+		ApplyTheme("Light")
+	else
+		ApplyTheme("Dark")
+	end
+end)
+
+SettingsBtn.MouseButton1Click:Connect(function()
+	SettingsPanel.Visible = not SettingsPanel.Visible
+end)
+
+CloseScriptBtn.MouseButton1Click:Connect(function()
+	ScreenGui:Destroy()
+end)
+
+local function CreateWaypointUI(name, cframe)
+	local WPFrame = Instance.new("Frame")
+	WPFrame.Size = UDim2.new(1, 0, 0, 44)
+	WPFrame.BackgroundColor3 = Themes[CurrentTheme].Secondary
+	WPFrame.BorderSizePixel = 0
+	WPFrame.Parent = WaypointsList
+	
+	Instance.new("UICorner", WPFrame).CornerRadius = UDim.new(0, 6)
+	
+	local NameBox = Instance.new("TextBox")
+	NameBox.Name = "WaypointName"
+	NameBox.Size = UDim2.new(1, -160, 1, 0)
+	NameBox.Position = UDim2.new(0, 10, 0, 0)
+	NameBox.BackgroundTransparency = 1
+	NameBox.Text = name
+	NameBox.Font = Enum.Font.Gotham
+	NameBox.TextSize = 13
+	NameBox.TextColor3 = Themes[CurrentTheme].Text
+	NameBox.TextXAlignment = Enum.TextXAlignment.Left
+	NameBox.TextEditable = false 
+	NameBox.ClearTextOnFocus = false
+	NameBox.ClipsDescendants = true
+	NameBox.Parent = WPFrame
+	
+	local TeleportBtn = Instance.new("TextButton")
+	TeleportBtn.Name = "TeleportBtn"
+	TeleportBtn.Size = UDim2.new(0, 70, 0, 26)
+	TeleportBtn.Position = UDim2.new(1, -145, 0.5, -13)
+	TeleportBtn.BackgroundColor3 = Themes[CurrentTheme].Accent
+	TeleportBtn.Text = "Teleport"
+	TeleportBtn.Font = Enum.Font.GothamMedium
+	TeleportBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	TeleportBtn.TextSize = 12
+	TeleportBtn.Parent = WPFrame
+	Instance.new("UICorner", TeleportBtn).CornerRadius = UDim.new(0, 4)
+	
+	local EditBtn = Instance.new("TextButton")
+	EditBtn.Name = "EditBtn"
+	EditBtn.Size = UDim2.new(0, 22, 0, 22)
+	EditBtn.Position = UDim2.new(1, -65, 0.5, -11)
+	EditBtn.BackgroundTransparency = 1
+	EditBtn.Text = "✎"
+	EditBtn.Font = Enum.Font.GothamBold
+	EditBtn.TextSize = 18
+	EditBtn.TextColor3 = Themes[CurrentTheme].Text
+	EditBtn.Parent = WPFrame
+	
+	local DelBtn = Instance.new("TextButton")
+	DelBtn.Name = "DelBtn"
+	DelBtn.Size = UDim2.new(0, 22, 0, 22)
+	DelBtn.Position = UDim2.new(1, -32, 0.5, -11)
+	DelBtn.BackgroundTransparency = 1
+	DelBtn.Text = "🗑"
+	DelBtn.Font = Enum.Font.Gotham
+	DelBtn.TextSize = 16
+	DelBtn.TextColor3 = Color3.fromRGB(255, 60, 60)
+	DelBtn.Parent = WPFrame
+	
+	EditBtn.MouseButton1Click:Connect(function()
+		NameBox.TextEditable = true
+		NameBox:CaptureFocus()
+	end)
+	
+	NameBox.FocusLost:Connect(function()
+		NameBox.TextEditable = false
+	end)
+	
+	TeleportBtn.MouseButton1Click:Connect(function()
+		local char = Player.Character
+		if char and char:FindFirstChild("HumanoidRootPart") then
+			char.HumanoidRootPart.CFrame = cframe
+		end
+	end)
+	
+	DelBtn.MouseButton1Click:Connect(function()
+		WPFrame:Destroy()
+		WaypointsList.CanvasSize = UDim2.new(0, 0, 0, UIListLayout.AbsoluteContentSize.Y)
+	end)
+	
+	WaypointsList.CanvasSize = UDim2.new(0, 0, 0, UIListLayout.AbsoluteContentSize.Y)
+end
+
+AddBtn.MouseButton1Click:Connect(function()
+	local char = Player.Character
+	if char and char:FindFirstChild("HumanoidRootPart") then
+		local currentCF = char.HumanoidRootPart.CFrame
+		local wpCount = 0
+		for _, v in pairs(WaypointsList:GetChildren()) do
+			if v:IsA("Frame") then wpCount = wpCount + 1 end
+		end
+		CreateWaypointUI("Waypoint " .. tostring(wpCount + 1), currentCF)
+	end
+end)
+
+local dragging, dragInput, dragStart, startPos
+TopBar.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = MainFrame.Position
+		
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+
+TopBar.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		dragInput = input
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if input == dragInput and dragging then
+		local delta = input.Position - dragStart
+		MainFrame.Position = UDim2.new(
+			startPos.X.Scale, 
+			startPos.X.Offset + delta.X, 
+			startPos.Y.Scale, 
+			startPos.Y.Offset + delta.Y
+		)
+	end
+end)
+
+UIListLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+	WaypointsList.CanvasSize = UDim2.new(0, 0, 0, UIListLayout.AbsoluteContentSize.Y)
+end)
